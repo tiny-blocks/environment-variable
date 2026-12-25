@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\EnvironmentVariable;
 
+use SensitiveParameter;
 use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentVariableMissing;
 use TinyBlocks\EnvironmentVariable\Internal\EnvironmentSource;
 use TinyBlocks\EnvironmentVariable\Internal\EnvironmentValue;
@@ -23,8 +24,10 @@ final readonly class EnvironmentVariable implements Environment
             : new EnvironmentVariable(environmentValue: EnvironmentValue::from(value: $value, variable: $name));
     }
 
-    public static function fromOrDefault(string $name, ?string $defaultValueIfNotFound = null): EnvironmentVariable
-    {
+    public static function fromOrDefault(
+        string $name,
+        #[SensitiveParameter] ?string $defaultValueIfNotFound = null
+    ): EnvironmentVariable {
         $value = (EnvironmentSource::lookup(name: $name) ?? $defaultValueIfNotFound ?? '');
 
         return new EnvironmentVariable(environmentValue: EnvironmentValue::from(value: $value, variable: $name));

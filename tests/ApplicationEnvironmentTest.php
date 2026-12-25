@@ -15,6 +15,18 @@ final class ApplicationEnvironmentTest extends TestCase
         . '<local, localhost, test, testing, development, dev, develop, staging, stage, homolog, homologation, '
         . 'production, prod>.';
 
+    protected function setUp(): void
+    {
+        ini_set('zend.exception_ignore_args', '0');
+        ini_set('zend.exception_string_param_max_len', '1000');
+    }
+
+    protected function tearDown(): void
+    {
+        ini_restore('zend.exception_ignore_args');
+        ini_restore('zend.exception_string_param_max_len');
+    }
+
     #[DataProvider('predicatesDataProvider')]
     public function testPredicatesWhenEvaluatedThenOnlyTheOwnCaseHolds(
         ApplicationEnvironment $environment,
@@ -47,6 +59,21 @@ final class ApplicationEnvironmentTest extends TestCase
 
         /** @Then every recognized alias is returned in declaration order */
         self::assertSame($expected, $actual);
+    }
+
+    public function testFromAliasWhenAliasIsUnrecognizedThenStackTraceOmitsTheAlias(): void
+    {
+        /** @Given an alias no application environment recognizes, carrying a value that must not leak */
+        $alias = 's3cr3t-value';
+
+        try {
+            /** @When creating the application environment from the alias */
+            ApplicationEnvironment::fromAlias(alias: $alias);
+        } catch (ApplicationEnvironmentUnrecognized $exception) {
+            /** @Then the stack trace names the call without the alias */
+            self::assertStringContainsString('fromAlias(', $exception->getTraceAsString());
+            self::assertStringNotContainsString($alias, $exception->getTraceAsString());
+        }
     }
 
     #[DataProvider('recognizedAliasesDataProvider')]
