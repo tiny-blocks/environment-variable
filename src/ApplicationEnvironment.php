@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\EnvironmentVariable;
 
+use SensitiveParameter;
 use TinyBlocks\EnvironmentVariable\Exceptions\ApplicationEnvironmentUnrecognized;
 
 /**
@@ -44,7 +45,7 @@ enum ApplicationEnvironment: string
      * @return ApplicationEnvironment The environment that recognizes the alias.
      * @throws ApplicationEnvironmentUnrecognized If no environment recognizes the alias.
      */
-    public static function fromAlias(string $alias): ApplicationEnvironment
+    public static function fromAlias(#[SensitiveParameter] string $alias): ApplicationEnvironment
     {
         $candidate = strtolower(trim($alias));
 

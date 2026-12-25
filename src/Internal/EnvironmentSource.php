@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace TinyBlocks\EnvironmentVariable\Internal;
 
+use SensitiveParameter;
+
 final class EnvironmentSource
 {
     private const string REQUEST_HEADER_PREFIX = 'HTTP_';
@@ -22,7 +24,7 @@ final class EnvironmentSource
         return ($value ?? self::fromProcess(name: $name, localOnly: $requestControlled));
     }
 
-    private static function fromScalar(mixed $value): ?string
+    private static function fromScalar(#[SensitiveParameter] mixed $value): ?string
     {
         return is_scalar($value) ? (string)$value : null;
     }
@@ -34,7 +36,7 @@ final class EnvironmentSource
         return $value === false ? null : $value;
     }
 
-    private static function fromRequestScope(mixed $value, bool $requestControlled): ?string
+    private static function fromRequestScope(#[SensitiveParameter] mixed $value, bool $requestControlled): ?string
     {
         return $requestControlled ? null : self::fromScalar(value: $value);
     }

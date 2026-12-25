@@ -7,4 +7,7 @@ parameters:
     ignoreErrors:
         - identifier: missingType.iterableValue
           path: tests/*
+        # The refused call under test passes a name of the wrong type on purpose, to inspect its stack trace.
+        - identifier: argument.type
+          path: tests/EnvironmentVariableTest.php
     reportUnmatchedIgnoredErrors: true

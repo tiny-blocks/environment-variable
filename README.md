@@ -140,8 +140,9 @@ Every failure raises a dedicated class from `TinyBlocks\EnvironmentVariable\Exce
 | `EnvironmentValueNotBoolean`         | `toBoolean`                   | The value is not a recognized boolean token. |
 | `ApplicationEnvironmentUnrecognized` | `is*` predicates, `fromAlias` | No environment recognizes the value.         |
 
-No message carries the value it received, so a failed read on a secret does not leak it into logs or stack traces. The
-conversion exceptions name the variable, and `ApplicationEnvironmentUnrecognized` lists the accepted aliases.
+No message carries the value it received, and the stack trace redacts it even when `zend.exception_ignore_args` is off,
+so a failed read on a secret does not leak it into logs. The conversion exceptions name the variable, and
+`ApplicationEnvironmentUnrecognized` lists the accepted aliases.
 
 ### Resolution order
 

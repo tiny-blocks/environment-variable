@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TinyBlocks\EnvironmentVariable\Internal;
 
+use SensitiveParameter;
 use TinyBlocks\EnvironmentVariable\ApplicationEnvironment;
 use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentValueNotBoolean;
 use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentValueNotFloat;
@@ -11,11 +12,11 @@ use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentValueNotInteger;
 
 final readonly class EnvironmentValue
 {
-    private function __construct(private string $value, private string $variable)
+    private function __construct(#[SensitiveParameter] private string $value, private string $variable)
     {
     }
 
-    public static function from(string $value, string $variable): EnvironmentValue
+    public static function from(#[SensitiveParameter] string $value, string $variable): EnvironmentValue
     {
         return new EnvironmentValue(value: $value, variable: $variable);
     }

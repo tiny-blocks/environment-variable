@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Test\TinyBlocks\EnvironmentVariable;
 
 use Closure;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use TinyBlocks\EnvironmentVariable\Environment;
@@ -14,6 +15,7 @@ use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentValueNotBoolean;
 use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentValueNotFloat;
 use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentValueNotInteger;
 use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentVariableMissing;
+use TypeError;
 
 final class EnvironmentVariableTest extends TestCase
 {
@@ -58,11 +60,36 @@ final class EnvironmentVariableTest extends TestCase
         . '<local, localhost, test, testing, development, dev, develop, staging, stage, homolog, homologation, '
         . 'production, prod>.';
 
+    protected function setUp(): void
+    {
+        ini_set('zend.exception_ignore_args', '0');
+        ini_set('zend.exception_string_param_max_len', '1000');
+    }
+
     protected function tearDown(): void
     {
+        ini_restore('zend.exception_ignore_args');
+        ini_restore('zend.exception_string_param_max_len');
+
         foreach (self::MANAGED_VARIABLES as $variable) {
             putenv($variable);
             unset($_ENV[$variable], $_SERVER[$variable]);
+        }
+    }
+
+    #[DataProvider('failedReadsDataProvider')]
+    public function testReadWhenItFailsThenStackTraceOmitsTheValue(Closure $read): void
+    {
+        /** @Given the environment variable holds a value that must not leak */
+        putenv('MY_VAR=s3cr3t-value');
+
+        try {
+            /** @When reading it as something the value does not represent */
+            $read(EnvironmentVariable::from(name: 'MY_VAR'));
+        } catch (InvalidArgumentException $exception) {
+            /** @Then the stack trace names the library call without the value */
+            self::assertStringContainsString('EnvironmentVariable->', $exception->getTraceAsString());
+            self::assertStringNotContainsString('s3cr3t-value', $exception->getTraceAsString());
         }
     }
 
@@ -241,6 +268,21 @@ final class EnvironmentVariableTest extends TestCase
 
         /** @Then the value from $_SERVER is coerced to string */
         self::assertSame('7', $actual);
+    }
+
+    public function testFromOrDefaultWhenCallIsRefusedThenStackTraceOmitsTheDefault(): void
+    {
+        /** @Given a default value that must not leak */
+        $defaultValue = 's3cr3t-value';
+
+        try {
+            /** @When the call is refused because the name is not a string */
+            EnvironmentVariable::fromOrDefault(name: null, defaultValueIfNotFound: $defaultValue);
+        } catch (TypeError $exception) {
+            /** @Then the stack trace names the call without the default value */
+            self::assertStringContainsString('fromOrDefault(', $exception->getTraceAsString());
+            self::assertStringNotContainsString($defaultValue, $exception->getTraceAsString());
+        }
     }
 
     public function testFromWhenRequestScopedNameIsSetInProcessThenProcessValueWins(): void
@@ -468,6 +510,20 @@ final class EnvironmentVariableTest extends TestCase
                 'value'    => '    ',
                 'variable' => 'STRING_WITH_SPACES'
             ]
+        ];
+    }
+
+    public static function failedReadsDataProvider(): array
+    {
+        return [
+            'To float'       => ['read' => static fn(Environment $variable): float => $variable->toFloat()],
+            'To boolean'     => ['read' => static fn(Environment $variable): bool => $variable->toBoolean()],
+            'To integer'     => ['read' => static fn(Environment $variable): int => $variable->toInteger()],
+            'Is test'        => ['read' => static fn(Environment $variable): bool => $variable->isTest()],
+            'Is local'       => ['read' => static fn(Environment $variable): bool => $variable->isLocal()],
+            'Is staging'     => ['read' => static fn(Environment $variable): bool => $variable->isStaging()],
+            'Is production'  => ['read' => static fn(Environment $variable): bool => $variable->isProduction()],
+            'Is development' => ['read' => static fn(Environment $variable): bool => $variable->isDevelopment()]
         ];
     }
 
