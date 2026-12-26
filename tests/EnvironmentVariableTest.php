@@ -29,6 +29,7 @@ final class EnvironmentVariableTest extends TestCase
         'NON_EXISTENT',
         'NULL_VALUE',
         'HTTP_PROXY',
+        'HTTP_TOKEN',
         'EMPTY_STRING',
         'VALID_STRING',
         'NEGATIVE_INT',
@@ -42,6 +43,7 @@ final class EnvironmentVariableTest extends TestCase
         'NON_SCALAR_ENV',
         'NUMERIC_STRING',
         'NEGATIVE_FLOAT',
+        'REQUEST_METHOD',
         'ENV_AND_PROCESS',
         'NON_EXISTENT_VAR',
         'INTEGER_POSITIVE',
@@ -215,6 +217,18 @@ final class EnvironmentVariableTest extends TestCase
         self::assertSame('existing_value', $actual->toString());
     }
 
+    public function testFromWhenHeaderNameIsSetByApplicationThenReturnsItsValue(): void
+    {
+        /** @Given a name of the HTTP_ namespace that the application wrote to $_ENV */
+        $_ENV['HTTP_TOKEN'] = 'from-application';
+
+        /** @When reading the environment variable */
+        $actual = EnvironmentVariable::from(name: 'HTTP_TOKEN')->toString();
+
+        /** @Then the value of the application is returned */
+        self::assertSame('from-application', $actual);
+    }
+
     public function testFromWhenPresentInBothSuperglobalsThenEnvSuperglobalWins(): void
     {
         /** @Given a value available in $_ENV */
@@ -240,6 +254,21 @@ final class EnvironmentVariableTest extends TestCase
 
         /** @Then the value from $_ENV is coerced to string */
         self::assertSame('42', $actual);
+    }
+
+    public function testFromWhenRequestFillsEnvSuperglobalThenHeaderNameIsMissing(): void
+    {
+        /** @Given a request that fills $_ENV */
+        $_ENV['REQUEST_METHOD'] = 'GET';
+
+        /** @And a request header mapped into $_ENV under the HTTP_ namespace */
+        $_ENV['HTTP_TOKEN'] = 'from-request';
+
+        /** @Then a missing environment variable exception is expected */
+        $this->expectException(EnvironmentVariableMissing::class);
+
+        /** @When reading the environment variable */
+        EnvironmentVariable::from(name: 'HTTP_TOKEN');
     }
 
     #[DataProvider('booleanConversionDataProvider')]
@@ -313,6 +342,36 @@ final class EnvironmentVariableTest extends TestCase
 
         /** @Then the value from $_ENV takes precedence */
         self::assertSame('from-env', $actual);
+    }
+
+    public function testFromWhenRequestFillsEnvSuperglobalThenOrdinaryNameIsStillRead(): void
+    {
+        /** @Given a request that fills $_ENV */
+        $_ENV['REQUEST_METHOD'] = 'GET';
+
+        /** @And a name outside the HTTP_ namespace available only in $_ENV */
+        $_ENV['MY_VAR'] = 'from-env';
+
+        /** @When reading the environment variable */
+        $actual = EnvironmentVariable::from(name: 'MY_VAR')->toString();
+
+        /** @Then the value from $_ENV is returned */
+        self::assertSame('from-env', $actual);
+    }
+
+    public function testFromWhenRequestFillsProcessEnvironmentThenHeaderNameIsMissing(): void
+    {
+        /** @Given a request that fills the process environment */
+        putenv('REQUEST_METHOD=GET');
+
+        /** @And a request header mapped into the process environment under the HTTP_ namespace */
+        putenv('HTTP_TOKEN=from-request');
+
+        /** @Then a missing environment variable exception is expected */
+        $this->expectException(EnvironmentVariableMissing::class);
+
+        /** @When reading the environment variable */
+        EnvironmentVariable::from(name: 'HTTP_TOKEN');
     }
 
     public function testFromWhenVariableIsMissingThenThrowsEnvironmentVariableMissing(): void
@@ -391,6 +450,39 @@ final class EnvironmentVariableTest extends TestCase
         self::assertSame($expected, $actual);
     }
 
+    public function testFromWhenRequestFillsEnvSuperglobalThenHeaderNameComesFromProcess(): void
+    {
+        /** @Given a request that fills $_ENV */
+        $_ENV['REQUEST_METHOD'] = 'GET';
+
+        /** @And a request header mapped into $_ENV under the HTTP_ namespace */
+        $_ENV['HTTP_TOKEN'] = 'from-request';
+
+        /** @And the same name present in the process environment */
+        putenv('HTTP_TOKEN=from-process');
+
+        /** @When reading the environment variable */
+        $actual = EnvironmentVariable::from(name: 'HTTP_TOKEN')->toString();
+
+        /** @Then the process value is returned and the request header is ignored */
+        self::assertSame('from-process', $actual);
+    }
+
+    public function testFromWhenRequestFillsProcessEnvironmentThenOrdinaryNameIsStillRead(): void
+    {
+        /** @Given a request that fills the process environment */
+        putenv('REQUEST_METHOD=GET');
+
+        /** @And a name outside the HTTP_ namespace present only in the process environment */
+        putenv('MY_VAR=from-process');
+
+        /** @When reading the environment variable */
+        $actual = EnvironmentVariable::from(name: 'MY_VAR')->toString();
+
+        /** @Then the process value is returned */
+        self::assertSame('from-process', $actual);
+    }
+
     public function testFromWhenRequestScopedNameOnlyInServerSuperglobalThenThrowsMissing(): void
     {
         /** @Given a request header mapped into $_SERVER under the HTTP_ namespace */
@@ -416,6 +508,24 @@ final class EnvironmentVariableTest extends TestCase
 
         /** @When converting the environment variable to integer */
         EnvironmentVariable::from(name: 'INVALID_INT')->toInteger();
+    }
+
+    public function testFromWhenRequestFillsProcessEnvironmentThenApplicationValueIsStillRead(): void
+    {
+        /** @Given a request that fills the process environment */
+        putenv('REQUEST_METHOD=GET');
+
+        /** @And a request header mapped into the process environment under the HTTP_ namespace */
+        putenv('HTTP_TOKEN=from-request');
+
+        /** @And the same name written by the application to $_ENV, which the request does not fill */
+        $_ENV['HTTP_TOKEN'] = 'from-application';
+
+        /** @When reading the environment variable */
+        $actual = EnvironmentVariable::from(name: 'HTTP_TOKEN')->toString();
+
+        /** @Then the value of the application is returned and the request header is ignored */
+        self::assertSame('from-application', $actual);
     }
 
     public function testToBooleanWhenValueIsNotBooleanLikeThenThrowsEnvironmentValueNotBoolean(): void
