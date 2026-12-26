@@ -1,32 +1,26 @@
-# Environment variable
+# Environment Variable
 
 [![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/tiny-blocks/environment-variable/blob/main/LICENSE)
 
 * [Overview](#overview)
 * [Installation](#installation)
 * [How to use](#how-to-use)
-    + [Application environment](#application-environment)
     + [Reading a variable](#reading-a-variable)
-    + [Conversions](#conversions)
+    + [Converting the value](#converting-the-value)
     + [Checking for a value](#checking-for-a-value)
-    + [Exceptions](#exceptions)
+    + [Application environment](#application-environment)
+    + [Handling exceptions](#handling-exceptions)
     + [Resolution order](#resolution-order)
-* [FAQ](#faq)
 * [License](#license)
 * [Contributing](#contributing)
 
-<div id='overview'></div>
-
 ## Overview
 
-A type-safe environment variable reader for PHP. A variable converts to string, integer, float, or boolean, raising a
-dedicated exception instead of coercing a value it cannot represent, and tells which environment the application runs
-in through predicates such as `isLocal()` and `isProduction()`, so code never compares raw strings.
+Reads environment variables as typed values. A variable converts to string, integer, float, or boolean, and a value that
+does not fit the type raises an exception instead of being coerced. It also tells which environment the application runs
+in, such as local or production.
 
-Names in the `HTTP_` namespace are read only from sources an HTTP request cannot reach, so a request header is never
-mistaken for configuration. See [Resolution order](#resolution-order).
-
-<div id='installation'></div>
+The library does not load `.env` files.
 
 ## Installation
 
@@ -34,55 +28,11 @@ mistaken for configuration. See [Resolution order](#resolution-order).
 composer require tiny-blocks/environment-variable
 ```
 
-<div id='how-to-use'></div>
-
 ## How to use
-
-### Application environment
-
-Each predicate answers whether the value of the variable is one of the aliases of its environment, regardless of
-casing and of surrounding whitespace.
-
-```php
-<?php
-
-declare(strict_types=1);
-
-use TinyBlocks\EnvironmentVariable\EnvironmentVariable;
-
-# With APP_ENV=" LocalHost " in the environment.
-EnvironmentVariable::from(name: 'APP_ENV')->isLocal();      # true
-EnvironmentVariable::from(name: 'APP_ENV')->isProduction(); # false
-```
-
-| Case          | Aliases                                       | Predicate       |
-|---------------|-----------------------------------------------|-----------------|
-| `LOCAL`       | `local`, `localhost`                          | `isLocal`       |
-| `TEST`        | `test`, `testing`                             | `isTest`        |
-| `DEVELOPMENT` | `development`, `dev`, `develop`               | `isDevelopment` |
-| `STAGING`     | `staging`, `stage`, `homolog`, `homologation` | `isStaging`     |
-| `PRODUCTION`  | `production`, `prod`                          | `isProduction`  |
-
-A value no environment recognizes, the empty string included, raises `ApplicationEnvironmentUnrecognized` from every
-predicate instead of answering `false`. See [FAQ](#faq).
-
-The `ApplicationEnvironment` enum owns the table. Use `fromAlias` when a case is needed, for example to `match` on it,
-and `aliases` for the aliases of a case.
-
-```php
-<?php
-
-declare(strict_types=1);
-
-use TinyBlocks\EnvironmentVariable\ApplicationEnvironment;
-
-ApplicationEnvironment::fromAlias(alias: 'Homolog'); # ApplicationEnvironment::STAGING
-ApplicationEnvironment::STAGING->aliases();          # ['staging', 'stage', 'homolog', 'homologation']
-```
 
 ### Reading a variable
 
-`from` raises `EnvironmentVariableMissing` when no source holds the variable. `fromOrDefault` carries the default
+`from()` raises `EnvironmentVariableMissing` when the variable does not exist. `fromOrDefault()` uses the default
 instead, or an empty string when no default is given.
 
 ```php
@@ -92,18 +42,26 @@ declare(strict_types=1);
 
 use TinyBlocks\EnvironmentVariable\EnvironmentVariable;
 
-EnvironmentVariable::from(name: 'MY_VAR');
-EnvironmentVariable::fromOrDefault(name: 'MY_VAR', defaultValueIfNotFound: 'default_value');
+putenv('DATABASE_PORT=3306');
+
+EnvironmentVariable::from(name: 'DATABASE_PORT')->toInteger(); # 3306
+
+$host = EnvironmentVariable::fromOrDefault(name: 'DATABASE_HOST', defaultValueIfNotFound: 'localhost');
+
+$host->toString(); # localhost
 ```
 
-### Conversions
+The default applies only when the variable does not exist. A variable that exists with an empty value stays empty.
+`EnvironmentVariable` implements the `Environment` interface.
 
-| Method      | Returns  | Accepted values                                                                           |
-|-------------|----------|-------------------------------------------------------------------------------------------|
-| `toString`  | `string` | Any value, returned unchanged with no trimming.                                           |
-| `toInteger` | `int`    | An integer within the `int` range. Values outside it raise instead of being truncated.    |
-| `toFloat`   | `float`  | A number with `.` as the decimal separator, no thousands separators.                      |
-| `toBoolean` | `bool`   | `1`, `true`, `on`, `yes` for true. `0`, `false`, `off`, `no`, the empty string for false. |
+### Converting the value
+
+| Method        | Returns  | Accepted values                                                                           | Raises                       |
+|---------------|----------|-------------------------------------------------------------------------------------------|------------------------------|
+| `toString()`  | `string` | Any value, returned unchanged.                                                            | Nothing                      |
+| `toInteger()` | `int`    | An integer within the `int` range.                                                        | `EnvironmentValueNotInteger` |
+| `toFloat()`   | `float`  | A number with `.` as the decimal separator and no thousands separator.                    | `EnvironmentValueNotFloat`   |
+| `toBoolean()` | `bool`   | `1`, `true`, `on`, `yes` for true. `0`, `false`, `off`, `no`, the empty string for false. | `EnvironmentValueNotBoolean` |
 
 ```php
 <?php
@@ -112,69 +70,111 @@ declare(strict_types=1);
 
 use TinyBlocks\EnvironmentVariable\EnvironmentVariable;
 
-# With PORT=8080 and DEBUG=on in the environment.
-EnvironmentVariable::from(name: 'PORT')->toInteger();  # 8080
-EnvironmentVariable::from(name: 'DEBUG')->toBoolean(); # true
+putenv('DEBUG=on');
+putenv('TAX_RATE=0.15');
+
+EnvironmentVariable::from(name: 'DEBUG')->toBoolean();  # true
+EnvironmentVariable::from(name: 'TAX_RATE')->toFloat(); # 0.15
 ```
 
 ### Checking for a value
 
-`hasValue` reports `false` only for an empty string, a value made of whitespace, and the literal `null` in any casing.
-Values like `false`, `0`, and `-1` have a value. Use it before `toBoolean` when a blank variable must not read as
-`false`.
+`hasValue()` returns `false` for an empty string, for whitespace, and for the text `null` in any letter case. Values
+such as `false` and `0` count as a value. Use it before `toBoolean()` when an empty variable must not read as `false`.
 
 ```php
-EnvironmentVariable::from(name: 'MY_VAR')->hasValue();
+<?php
+
+declare(strict_types=1);
+
+use TinyBlocks\EnvironmentVariable\EnvironmentVariable;
+
+putenv('DEBUG=');
+putenv('RETRIES=0');
+
+EnvironmentVariable::from(name: 'DEBUG')->hasValue();   # false
+EnvironmentVariable::from(name: 'RETRIES')->hasValue(); # true
 ```
 
-### Exceptions
+### Application environment
 
-Every failure raises a dedicated class from `TinyBlocks\EnvironmentVariable\Exceptions`. All of them extend
-`InvalidArgumentException`, so a consumer can catch the broad type or the precise one.
+Each predicate tells whether the value is one of the aliases of its environment. Letter case and surrounding whitespace
+are ignored.
 
-| Exception                            | Raised by                     | Condition                                    |
-|--------------------------------------|-------------------------------|----------------------------------------------|
-| `EnvironmentVariableMissing`         | `from`                        | No source holds the variable.                |
-| `EnvironmentValueNotInteger`         | `toInteger`                   | The value does not represent an integer.     |
-| `EnvironmentValueNotFloat`           | `toFloat`                     | The value does not represent a float.        |
-| `EnvironmentValueNotBoolean`         | `toBoolean`                   | The value is not a recognized boolean token. |
-| `ApplicationEnvironmentUnrecognized` | `is*` predicates, `fromAlias` | No environment recognizes the value.         |
+```php
+<?php
 
-No message carries the value it received, and the stack trace redacts it even when `zend.exception_ignore_args` is off,
-so a failed read on a secret does not leak it into logs. The conversion exceptions name the variable, and
-`ApplicationEnvironmentUnrecognized` lists the accepted aliases.
+declare(strict_types=1);
+
+use TinyBlocks\EnvironmentVariable\EnvironmentVariable;
+
+putenv('APP_ENV=Homolog');
+
+EnvironmentVariable::from(name: 'APP_ENV')->isStaging();    # true
+EnvironmentVariable::from(name: 'APP_ENV')->isProduction(); # false
+```
+
+| Case          | Aliases                                       | Predicate         |
+|---------------|-----------------------------------------------|-------------------|
+| `LOCAL`       | `local`, `localhost`                          | `isLocal()`       |
+| `TEST`        | `test`, `testing`                             | `isTest()`        |
+| `DEVELOPMENT` | `development`, `dev`, `develop`               | `isDevelopment()` |
+| `STAGING`     | `staging`, `stage`, `homolog`, `homologation` | `isStaging()`     |
+| `PRODUCTION`  | `production`, `prod`                          | `isProduction()`  |
+
+An unknown value, the empty string included, raises `ApplicationEnvironmentUnrecognized` from every predicate. This way
+a typo such as `APP_ENV=prd` stops the application instead of running it as if it were not in production.
+
+The `ApplicationEnvironment` enum holds the table and has the same predicates. Use it when a case is needed, for example
+in a `match`.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use TinyBlocks\EnvironmentVariable\ApplicationEnvironment;
+
+ApplicationEnvironment::fromAlias(alias: 'prod')->name; # PRODUCTION
+ApplicationEnvironment::STAGING->aliases();             # ["staging","stage","homolog","homologation"]
+```
+
+### Handling exceptions
+
+Every exception is in `TinyBlocks\EnvironmentVariable\Exceptions` and extends `InvalidArgumentException`. The message
+names the variable or the accepted aliases, never the value, so a failed read of a secret does not put it in the logs.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use TinyBlocks\EnvironmentVariable\EnvironmentVariable;
+use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentValueNotInteger;
+
+putenv('DATABASE_PORT=abc');
+
+try {
+    EnvironmentVariable::from(name: 'DATABASE_PORT')->toInteger();
+} catch (EnvironmentValueNotInteger $exception) {
+    echo $exception->getMessage();
+    # The value for environment variable <DATABASE_PORT> is invalid for conversion to <integer>.
+}
+```
 
 ### Resolution order
 
-A value is resolved from the first source that holds it. Non-scalar entries in the superglobals are skipped.
+The value comes from the first source that holds the variable: `$_ENV`, then `$_SERVER`, then the process environment.
 
-| Order | Source              | Read for names in the `HTTP_` namespace         |
-|-------|---------------------|-------------------------------------------------|
-| 1     | `$_ENV`             | Yes                                             |
-| 2     | `$_SERVER`          | No                                              |
-| 3     | Process environment | Yes, restricted to the real process environment |
+Web servers copy request headers into `$_SERVER` with the `HTTP_` prefix, so a `Token` header arrives as `HTTP_TOKEN`.
+For names with that prefix, the library skips `$_SERVER` and reads only `$_ENV` and the real process environment.
 
-Under CGI-like servers (PHP-FPM, mod_php, FastCGI), request headers are mapped into `$_SERVER` and into the SAPI
-environment under an `HTTP_` prefix, so a `Proxy` request header surfaces as `HTTP_PROXY`. For names in that namespace
-the library reads only the real process environment, which a request cannot write. See [httpoxy](https://httpoxy.org).
-
-<div id='faq'></div>
-
-## FAQ
-
-### 01. Why does an unrecognized environment raise instead of answering `false`?
-
-Answering `false` turns a typo into the wrong environment. With `APP_ENV=prd`, `isProduction()` answering `false` lets
-every branch guarded by it run non-production behavior in production. Raising `ApplicationEnvironmentUnrecognized`
-surfaces the misconfiguration at read time, with the accepted aliases in the message.
-
-<div id='license'></div>
+Under PHP-FPM, request headers also reach `$_ENV` when the `variables_order` setting contains `E`, which is the default
+of PHP without a `php.ini` file. Set it to `GPCS`, or do not keep configuration in names that start with `HTTP_`.
 
 ## License
 
-Environment variable is licensed under [MIT](LICENSE).
-
-<div id='contributing'></div>
+**Environment Variable** is licensed under [MIT](LICENSE).
 
 ## Contributing
 

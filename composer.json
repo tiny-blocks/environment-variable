@@ -4,9 +4,14 @@
     "license": "MIT",
     "type": "library",
     "keywords": [
+        "env",
+        "php",
+        "type-safe",
+        "environment",
+        "open-source",
         "tiny-blocks",
-        "environment-variable",
-        "configuration"
+        "configuration",
+        "environment-variables"
     ],
     "authors": [
         {
