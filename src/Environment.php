@@ -14,9 +14,12 @@ use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentVariableMissing;
  * Provides methods to handling environment variables.
  *
  * <p>Values are resolved from <code>$_ENV</code>, then <code>$_SERVER</code>, then the process
- * environment. Names in the <code>HTTP_</code> namespace are resolved only from sources that an
- * HTTP request cannot reach, because CGI-like servers map request headers into
- * <code>$_SERVER</code> and into the SAPI environment under that same prefix.</p>
+ * environment.</p>
+ *
+ * <p>Web servers deliver request headers under names that start with <code>HTTP_</code>. Those names
+ * are never read from <code>$_SERVER</code>, nor from a source that the request filled, which is one
+ * that holds <code>REQUEST_METHOD</code>. PHP-FPM and CGI fill <code>$_ENV</code> that way when
+ * <code>variables_order</code> contains <code>E</code>, and plain CGI fills the process environment.</p>
  */
 interface Environment
 {
