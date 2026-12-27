@@ -6,6 +6,9 @@ namespace TinyBlocks\EnvironmentVariable\Exceptions;
 
 use InvalidArgumentException;
 
+/**
+ * Raised when the value of an environment variable is not a float.
+ */
 final class EnvironmentValueNotFloat extends InvalidArgumentException
 {
     public function __construct(string $variable)

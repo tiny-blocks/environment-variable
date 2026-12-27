@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace TinyBlocks\EnvironmentVariable;
 
 use SensitiveParameter;
+use TinyBlocks\EnvironmentVariable\Exceptions\ApplicationEnvironmentUnrecognized;
 use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentVariableMissing;
 use TinyBlocks\EnvironmentVariable\Internal\EnvironmentSource;
 use TinyBlocks\EnvironmentVariable\Internal\EnvironmentValue;
 
+/**
+ * Environment variable read by its name, with the text of its value.
+ */
 final readonly class EnvironmentVariable implements Environment
 {
     private function __construct(private EnvironmentValue $environmentValue)
@@ -35,12 +39,25 @@ final readonly class EnvironmentVariable implements Environment
 
     public function isTest(): bool
     {
-        return $this->environmentValue->toApplicationEnvironment()->isTest();
+        return $this->toApplicationEnvironment()->isTest();
+    }
+
+    /**
+     * Returns the EnvironmentVariable as a list of texts.
+     *
+     * <p>The texts are separated by commas. The whitespace around each one is ignored, and an empty one is
+     * dropped.</p>
+     *
+     * @return list<string> The texts, in the order of the value.
+     */
+    public function toList(): array
+    {
+        return $this->environmentValue->toList();
     }
 
     public function isLocal(): bool
     {
-        return $this->environmentValue->toApplicationEnvironment()->isLocal();
+        return $this->toApplicationEnvironment()->isLocal();
     }
 
     public function toFloat(): float
@@ -60,7 +77,7 @@ final readonly class EnvironmentVariable implements Environment
 
     public function isStaging(): bool
     {
-        return $this->environmentValue->toApplicationEnvironment()->isStaging();
+        return $this->toApplicationEnvironment()->isStaging();
     }
 
     public function toBoolean(): bool
@@ -75,11 +92,25 @@ final readonly class EnvironmentVariable implements Environment
 
     public function isProduction(): bool
     {
-        return $this->environmentValue->toApplicationEnvironment()->isProduction();
+        return $this->toApplicationEnvironment()->isProduction();
     }
 
     public function isDevelopment(): bool
     {
-        return $this->environmentValue->toApplicationEnvironment()->isDevelopment();
+        return $this->toApplicationEnvironment()->isDevelopment();
+    }
+
+    /**
+     * Returns the EnvironmentVariable as an ApplicationEnvironment.
+     *
+     * <p>The value is matched against the aliases of each case, regardless of casing and of surrounding
+     * whitespace.</p>
+     *
+     * @return ApplicationEnvironment The environment that recognizes the value.
+     * @throws ApplicationEnvironmentUnrecognized If no application environment recognizes the value.
+     */
+    public function toApplicationEnvironment(): ApplicationEnvironment
+    {
+        return $this->environmentValue->toApplicationEnvironment();
     }
 }
