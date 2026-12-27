@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use TinyBlocks\EnvironmentVariable\ApplicationEnvironment;
 use TinyBlocks\EnvironmentVariable\Environment;
 use TinyBlocks\EnvironmentVariable\EnvironmentVariable;
 use TinyBlocks\EnvironmentVariable\Exceptions\ApplicationEnvironmentUnrecognized;
@@ -30,6 +31,7 @@ final class EnvironmentVariableTest extends TestCase
         'NULL_VALUE',
         'HTTP_PROXY',
         'HTTP_TOKEN',
+        'LIST_VALUE',
         'EMPTY_STRING',
         'VALID_STRING',
         'NEGATIVE_INT',
@@ -106,6 +108,19 @@ final class EnvironmentVariableTest extends TestCase
 
         /** @Then the check reports the presence of a value */
         self::assertTrue($actual);
+    }
+
+    #[DataProvider('listConversionDataProvider')]
+    public function testToListWhenValueHoldsTextsThenReturnsThemInOrder(string $value, array $expected): void
+    {
+        /** @Given the environment variable holds texts separated by commas */
+        putenv(sprintf('%s=%s', 'LIST_VALUE', $value));
+
+        /** @When converting the environment variable to a list */
+        $actual = EnvironmentVariable::from(name: 'LIST_VALUE')->toList();
+
+        /** @Then the list holds each text in the order of the value, without padding or empty texts */
+        self::assertSame($expected, $actual);
     }
 
     #[DataProvider('floatConversionDataProvider')]
@@ -297,6 +312,21 @@ final class EnvironmentVariableTest extends TestCase
 
         /** @Then the value from $_SERVER is coerced to string */
         self::assertSame('7', $actual);
+    }
+
+    #[DataProvider('environmentsDataProvider')]
+    public function testToApplicationEnvironmentWhenValueIsAliasThenReturnsItsCase(
+        string $alias,
+        ApplicationEnvironment $expected
+    ): void {
+        /** @Given the APP_ENV environment variable holds an alias of an application environment */
+        putenv(sprintf('%s=%s', 'APP_ENV', $alias));
+
+        /** @When converting the environment variable to an application environment */
+        $actual = EnvironmentVariable::from(name: 'APP_ENV')->toApplicationEnvironment();
+
+        /** @Then the case that recognizes the alias is returned */
+        self::assertSame($expected, $actual);
     }
 
     public function testFromOrDefaultWhenCallIsRefusedThenStackTraceOmitsTheDefault(): void
@@ -528,6 +558,18 @@ final class EnvironmentVariableTest extends TestCase
         self::assertSame('from-application', $actual);
     }
 
+    public function testToApplicationEnvironmentWhenValueIsUnrecognizedThenThrowsUnrecognized(): void
+    {
+        /** @Given the APP_ENV environment variable holds a value no environment recognizes */
+        putenv('APP_ENV=prd');
+
+        /** @Then an unrecognized application environment exception is expected */
+        $this->expectException(ApplicationEnvironmentUnrecognized::class);
+
+        /** @When converting the environment variable to an application environment */
+        EnvironmentVariable::from(name: 'APP_ENV')->toApplicationEnvironment();
+    }
+
     public function testToBooleanWhenValueIsNotBooleanLikeThenThrowsEnvironmentValueNotBoolean(): void
     {
         /** @Given the environment variable holds a non-boolean-like value */
@@ -633,7 +675,37 @@ final class EnvironmentVariableTest extends TestCase
             'Is local'       => ['read' => static fn(Environment $variable): bool => $variable->isLocal()],
             'Is staging'     => ['read' => static fn(Environment $variable): bool => $variable->isStaging()],
             'Is production'  => ['read' => static fn(Environment $variable): bool => $variable->isProduction()],
-            'Is development' => ['read' => static fn(Environment $variable): bool => $variable->isDevelopment()]
+            'Is development' => ['read' => static fn(Environment $variable): bool => $variable->isDevelopment()],
+            'As environment' => [
+                'read' => static fn(EnvironmentVariable $variable): ApplicationEnvironment => (
+                    $variable->toApplicationEnvironment()
+                )
+            ]
+        ];
+    }
+
+    public static function environmentsDataProvider(): array
+    {
+        return [
+            'Test'        => ['alias' => 'testing', 'expected' => ApplicationEnvironment::TEST],
+            'Local'       => ['alias' => 'localhost', 'expected' => ApplicationEnvironment::LOCAL],
+            'Staging'     => ['alias' => ' Homolog ', 'expected' => ApplicationEnvironment::STAGING],
+            'Production'  => ['alias' => 'PROD', 'expected' => ApplicationEnvironment::PRODUCTION],
+            'Development' => ['alias' => 'dev', 'expected' => ApplicationEnvironment::DEVELOPMENT]
+        ];
+    }
+
+    public static function listConversionDataProvider(): array
+    {
+        return [
+            'One text'              => ['value' => 'orders', 'expected' => ['orders']],
+            'Text zero'             => ['value' => '1,0,2', 'expected' => ['1', '0', '2']],
+            'Only commas'           => ['value' => ',,', 'expected' => []],
+            'Empty value'           => ['value' => '', 'expected' => []],
+            'Only whitespace'       => ['value' => " \t ", 'expected' => []],
+            'Whitespace inside'     => ['value' => 'new york, rio', 'expected' => ['new york', 'rio']],
+            'Whitespace around'     => ['value' => " a ,\tb\n, c", 'expected' => ['a', 'b', 'c']],
+            'Empty text in between' => ['value' => 'a,, ,b,', 'expected' => ['a', 'b']]
         ];
     }
 

@@ -14,8 +14,10 @@
         - [toInteger](#tointeger)
         - [toFloat](#tofloat)
         - [toBoolean](#toboolean)
+        - [toList](#tolist)
     + [Application environment](#application-environment)
         - [isProduction and the other environments](#isproduction-and-the-other-environments)
+        - [toApplicationEnvironment](#toapplicationenvironment)
         - [fromAlias](#fromalias)
         - [aliases](#aliases)
     + [Sources](#sources)
@@ -27,9 +29,9 @@
 
 ## Overview
 
-Reads environment variables as typed values. A variable converts to string, integer, float, or boolean, and a value that
-does not fit the type raises an exception instead of being coerced. It also tells which environment the application runs
-in, such as local or production.
+Reads environment variables as typed values. A variable converts to string, integer, float, boolean, or list of strings,
+and a value that does not fit the type raises an exception instead of being coerced. It also tells which environment the
+application runs in, such as local or production.
 
 A name that starts with `HTTP_` is never read from a request header, as
 [Names that start with HTTP_](#names-that-start-with-http_) explains. The library does not load `.env` files.
@@ -53,10 +55,10 @@ declare(strict_types=1);
 use TinyBlocks\EnvironmentVariable\ApplicationEnvironment;
 use TinyBlocks\EnvironmentVariable\EnvironmentVariable;
 
-putenv('DEBUG=on');
-putenv('APP_ENV=production');
-putenv('TAX_RATE=0.15');
-putenv('DATABASE_PORT=3306');
+$_ENV['DEBUG'] = 'on';
+$_ENV['APP_ENV'] = 'production';
+$_ENV['TAX_RATE'] = '0.15';
+$_ENV['DATABASE_PORT'] = '3306';
 
 EnvironmentVariable::from(name: 'DEBUG')->toBoolean();         # true
 EnvironmentVariable::from(name: 'APP_ENV')->isProduction();    # true
@@ -100,7 +102,7 @@ Tells whether the variable has something in it. An empty string, whitespace, and
 not count. Any other value does, `false` and `0` included.
 
 ```php
-putenv('RETRIES=0');
+$_ENV['RETRIES'] = '0';
 EnvironmentVariable::from(name: 'RETRIES')->hasValue();          # true
 EnvironmentVariable::fromOrDefault(name: 'TIMEOUT')->hasValue(); # false
 ```
@@ -114,7 +116,7 @@ The numbers and booleans ignore whitespace around the value.
 Returns the value exactly as it is, whitespace included.
 
 ```php
-putenv('GREETING= hello ');
+$_ENV['GREETING'] = ' hello ';
 EnvironmentVariable::from(name: 'GREETING')->toString(); # " hello "
 ```
 
@@ -155,6 +157,16 @@ EnvironmentVariable::from(name: 'DEBUG')->toBoolean(); # true
 Raises `EnvironmentValueNotBoolean` for any other text. Check [hasValue](#hasvalue) first when an empty variable must
 not be read as `false`.
 
+#### toList
+
+Returns the texts between the commas, in order. The whitespace around each one is ignored, and an empty one is dropped,
+so an empty value gives an empty list. There is no escape, so a text cannot hold a comma.
+
+```php
+$_ENV['ALLOWED_ORIGINS'] = 'https://a.example, https://b.example';
+EnvironmentVariable::from(name: 'ALLOWED_ORIGINS')->toList(); # ['https://a.example', 'https://b.example']
+```
+
 ### Application environment
 
 A variable such as `APP_ENV` names the environment by one of its aliases. The letter case and the whitespace around it
@@ -180,10 +192,20 @@ EnvironmentVariable::from(name: 'APP_ENV')->isLocal();      # false
 Raises `ApplicationEnvironmentUnrecognized` from every predicate when the value is not in the table, the empty string
 included. The message lists the accepted aliases.
 
+#### toApplicationEnvironment
+
+Returns the case of the `ApplicationEnvironment` enum, for example to use it in a `match`.
+
+```php
+$environment = EnvironmentVariable::from(name: 'APP_ENV')->toApplicationEnvironment();
+$logLevel = match ($environment) { ApplicationEnvironment::PRODUCTION => 'warning', default => 'debug' }; # warning
+```
+
+Raises `ApplicationEnvironmentUnrecognized` for the same values as the predicates.
+
 #### fromAlias
 
-Returns the case of the `ApplicationEnvironment` enum for an alias. Use it when the case itself is needed, for example
-in a `match`. The enum has the same predicates.
+Returns the case for an alias that does not come from an environment variable. The enum has the same predicates.
 
 ```php
 $environment = ApplicationEnvironment::fromAlias(alias: 'Homolog'); # ApplicationEnvironment::STAGING
@@ -211,6 +233,9 @@ The value comes from the first source that has the variable:
 3. The process environment, as `getenv` reads it.
 
 An entry of `$_ENV` or `$_SERVER` that is not a scalar, such as an array, is skipped.
+
+`putenv` does not change a value that `$_ENV` or `$_SERVER` already holds, as they normally do for a variable set before
+PHP started. Assign to `$_ENV` to replace it.
 
 #### Names that start with HTTP_
 

@@ -11,7 +11,7 @@ use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentValueNotInteger;
 use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentVariableMissing;
 
 /**
- * Provides methods to handling environment variables.
+ * Environment variable, read by its name and converted to native types.
  *
  * <p>Values are resolved from <code>$_ENV</code>, then <code>$_SERVER</code>, then the process
  * environment.</p>
@@ -24,7 +24,7 @@ use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentVariableMissing;
 interface Environment
 {
     /**
-     * Retrieves an instance of the environment variable.
+     * Creates an Environment from the name of a variable.
      *
      * @param string $name The name of the environment variable.
      * @return Environment The environment variable instance.
@@ -33,10 +33,11 @@ interface Environment
     public static function from(string $name): Environment;
 
     /**
-     * Retrieves an instance of the environment variable or uses a default value if not found.
+     * Creates an Environment from the name of a variable, or from a default when the variable does not exist.
      *
      * @param string $name The name of the environment variable.
-     * @param string|null $defaultValueIfNotFound The default value to use if the environment variable is not found.
+     * @param string|null $defaultValueIfNotFound The value used when the variable does not exist, an empty text when it
+     *                                            is not given.
      * @return Environment The environment variable instance, either with the found value or the default.
      */
     public static function fromOrDefault(string $name, ?string $defaultValueIfNotFound = null): Environment;
@@ -64,7 +65,7 @@ interface Environment
     public function isLocal(): bool;
 
     /**
-     * Converts the environment variable value to a float.
+     * Returns the Environment as a float.
      *
      * @return float The environment variable value as a float.
      * @throws EnvironmentValueNotFloat If the value cannot be converted to a float.
@@ -72,14 +73,17 @@ interface Environment
     public function toFloat(): float;
 
     /**
-     * Checks if the environment variable has a value. Values like `false`, `0`, and `-1` are valid and non-empty.
+     * Tells whether the variable has a value.
      *
-     * @return bool True if the environment variable has a valid value, false otherwise.
+     * <p>An empty text, only whitespace, and <code>null</code> in any letter case count as no value. Texts such as
+     * <code>false</code>, <code>0</code>, and <code>-1</code> count as values.</p>
+     *
+     * @return bool True if the variable has a value, false otherwise.
      */
     public function hasValue(): bool;
 
     /**
-     * Converts the environment variable value to a string.
+     * Returns the Environment as a string.
      *
      * @return string The environment variable value as a string.
      */
@@ -97,7 +101,7 @@ interface Environment
     public function isStaging(): bool;
 
     /**
-     * Converts the environment variable value to a boolean.
+     * Returns the Environment as a boolean.
      *
      * @return bool The environment variable value as a boolean.
      * @throws EnvironmentValueNotBoolean If the value cannot be converted to a boolean.
@@ -105,7 +109,7 @@ interface Environment
     public function toBoolean(): bool;
 
     /**
-     * Converts the environment variable value to an integer.
+     * Returns the Environment as an integer.
      *
      * @return int The environment variable value as an integer.
      * @throws EnvironmentValueNotInteger If the value cannot be converted to an integer.

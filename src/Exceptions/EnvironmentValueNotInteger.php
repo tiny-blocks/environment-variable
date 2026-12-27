@@ -6,6 +6,9 @@ namespace TinyBlocks\EnvironmentVariable\Exceptions;
 
 use InvalidArgumentException;
 
+/**
+ * Raised when the value of an environment variable is not an integer.
+ */
 final class EnvironmentValueNotInteger extends InvalidArgumentException
 {
     public function __construct(string $variable)

@@ -12,6 +12,8 @@ use TinyBlocks\EnvironmentVariable\Exceptions\EnvironmentValueNotInteger;
 
 final readonly class EnvironmentValue
 {
+    private const string LIST_ELEMENT = '/[^,\s](?:[^,]*[^,\s])?/';
+
     private function __construct(#[SensitiveParameter] private string $value, private string $variable)
     {
     }
@@ -19,6 +21,14 @@ final readonly class EnvironmentValue
     public static function from(#[SensitiveParameter] string $value, string $variable): EnvironmentValue
     {
         return new EnvironmentValue(value: $value, variable: $variable);
+    }
+
+    /** @return list<string> */
+    public function toList(): array
+    {
+        preg_match_all(self::LIST_ELEMENT, $this->value, $matches);
+
+        return $matches[0];
     }
 
     public function toFloat(): float
