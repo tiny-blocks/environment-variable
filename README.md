@@ -2,8 +2,6 @@
 
 [![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/tiny-blocks/environment-variable/blob/main/LICENSE)
 
-Documentation: [tiny-blocks.github.io/environment-variable](https://tiny-blocks.github.io/environment-variable/)
-
 * [Overview](#overview)
 * [Installation](#installation)
 * [How to use](#how-to-use)
@@ -37,6 +35,8 @@ application runs in, such as local or production.
 
 A name that starts with `HTTP_` is never read from a request header, as
 [Names that start with HTTP_](#names-that-start-with-http_) explains. The library does not load `.env` files.
+
+Documentation: [tiny-blocks.github.io/environment-variable](https://tiny-blocks.github.io/environment-variable/)
 
 ## Installation
 
