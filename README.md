@@ -2,6 +2,8 @@
 
 [![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/tiny-blocks/environment-variable/blob/main/LICENSE)
 
+Documentation: [tiny-blocks.github.io/environment-variable](https://tiny-blocks.github.io/environment-variable/)
+
 * [Overview](#overview)
 * [Installation](#installation)
 * [How to use](#how-to-use)
