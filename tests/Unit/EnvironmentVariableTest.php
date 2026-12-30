@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Test\TinyBlocks\EnvironmentVariable;
+namespace Test\TinyBlocks\EnvironmentVariable\Unit;
 
 use Closure;
 use InvalidArgumentException;
