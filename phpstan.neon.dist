@@ -10,4 +10,12 @@ parameters:
         # The refused call under test passes a name of the wrong type on purpose, to inspect its stack trace.
         - identifier: argument.type
           path: tests/Unit/EnvironmentVariableTest.php
+        # The code of src/Internal/ and the private members carry no PHPDoc, so the types of their iterables,
+        # generics, and mixed values are not known to the analyzer.
+        - identifier: missingType.iterableValue
+          paths:
+            - src/Internal/EnvironmentValue.php
+        - identifier: return.type
+          paths:
+            - src/EnvironmentVariable.php
     reportUnmatchedIgnoredErrors: true

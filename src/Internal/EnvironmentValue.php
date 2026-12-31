@@ -23,7 +23,6 @@ final readonly class EnvironmentValue
         return new EnvironmentValue(value: $value, variable: $variable);
     }
 
-    /** @return list<string> */
     public function toList(): array
     {
         preg_match_all(self::LIST_ELEMENT, $this->value, $matches);
