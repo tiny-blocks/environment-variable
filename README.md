@@ -121,17 +121,31 @@ lists the accepted aliases.
 
 Tells whether the value is an alias of `TEST`.
 
+```php
+$_ENV['CI_STAGE'] = 'testing';
+EnvironmentVariable::from(name: 'CI_STAGE')->isTest(); # true
+```
+
 Raises `ApplicationEnvironmentUnrecognized` as [EnvironmentVariable::isLocal](#environmentvariableislocal) does.
 
 #### EnvironmentVariable::isDevelopment
 
 Tells whether the value is an alias of `DEVELOPMENT`.
 
+```php
+$_ENV['API_ENV'] = 'Dev';
+EnvironmentVariable::from(name: 'API_ENV')->isDevelopment(); # true
+```
+
 Raises `ApplicationEnvironmentUnrecognized` as [EnvironmentVariable::isLocal](#environmentvariableislocal) does.
 
 #### EnvironmentVariable::isStaging
 
 Tells whether the value is an alias of `STAGING`.
+
+```php
+EnvironmentVariable::fromOrDefault(name: 'WORKER_ENV', defaultValueIfNotFound: 'stage')->isStaging(); # true
+```
 
 Raises `ApplicationEnvironmentUnrecognized` as [EnvironmentVariable::isLocal](#environmentvariableislocal) does.
 
@@ -249,13 +263,25 @@ ApplicationEnvironment::STAGING->aliases(); # ['staging', 'stage', 'homolog', 'h
 
 Tells whether the case is `LOCAL`.
 
+```php
+ApplicationEnvironment::fromAlias(alias: 'localhost')->isLocal(); # true
+```
+
 #### ApplicationEnvironment::isTest
 
 Tells whether the case is `TEST`.
 
+```php
+ApplicationEnvironment::from('test')->isTest(); # true
+```
+
 #### ApplicationEnvironment::isDevelopment
 
 Tells whether the case is `DEVELOPMENT`.
+
+```php
+ApplicationEnvironment::fromAlias(alias: 'develop')->isDevelopment(); # true
+```
 
 #### ApplicationEnvironment::isStaging
 
@@ -268,6 +294,11 @@ ApplicationEnvironment::fromAlias(alias: 'Homolog')->isStaging(); # true
 #### ApplicationEnvironment::isProduction
 
 Tells whether the case is `PRODUCTION`.
+
+```php
+ApplicationEnvironment::fromAlias(alias: 'prod')->isProduction(); # true
+ApplicationEnvironment::STAGING->isProduction();                  # false
+```
 
 ### Environment
 
